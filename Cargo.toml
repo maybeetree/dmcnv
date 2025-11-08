@@ -1,0 +1,8 @@
+[package]
+name = "dmcnv"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+image = "0.25.8"
+pdfium_render = "0.8.36"

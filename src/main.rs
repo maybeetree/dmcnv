@@ -1,0 +1,226 @@
+use image::ImageReader;
+use image::Pixel;
+use image::GenericImageView;
+
+use std::ops::Div;
+use std::io;
+use std::io::Write;
+
+mod pdf {
+    use pdfium_render::prelude::*;
+
+    // https://docs.rs/pdfium-render/latest/pdfium_render/
+}
+
+mod eightbit {
+    use super::*;
+
+    pub const pt_per_col: u32 = 8;
+    pub const bytes_per_col: u32 = pt_per_col / 8;
+
+    pub fn xy_to_chri(x: u32, y: u32, w: u32, h: u32) -> (u32, u32) {
+        let block = y / pt_per_col;
+        let byte_in_block = (y % pt_per_col) / 8;
+        let bit_pos = 7 - (y % 8);
+
+        let byte = (block * w + x) * bytes_per_col + byte_in_block;
+
+        eprintln!("{} {} -> {} {}", x, y, byte, bit_pos);
+
+        return (byte, bit_pos);
+    }
+
+    pub fn doit(mode: &[u8]) {
+        let img = ImageReader::open("../24x24.png")
+            .unwrap()
+            .decode()
+            .unwrap();
+
+        let (im_w, im_h) = img.dimensions();
+        let im_h_u: u32 = im_h.div_ceil(pt_per_col) * pt_per_col;
+
+        let mut dat: Vec<u8> = vec![0; (im_w * im_h_u / 8) as usize];
+
+        //io::stdout().write_all(&[0x1c, 0x5a]).unwrap();
+        //io::stdout().write_all(&[ 0x1b, 0x2a, 0x28 ]).unwrap();
+
+
+        for (x, y, pixel) in img.pixels() {
+            // TODO can luma be other than u8?
+            let is_black: bool = pixel.to_luma()[0] < 128;
+            let (byte, in_byte) = xy_to_chri(x, y, im_w, im_h);
+            //println!("{} {} {} {}", x, y, byte, in_byte);
+            dat[byte as usize] ^= (is_black as u8) << in_byte;
+        }
+
+        //io::stdout().write_all(&dat).unwrap();
+        
+
+        let chunk_size = im_w * bytes_per_col;
+        let stdout = io::stdout(); // Get a handle to stdout
+        let mut handle = stdout.lock(); // Lock for buffered writing
+
+        for chunk in dat.chunks(chunk_size as usize) {
+
+            handle.write_all(&[ 0x1b, 0x2b, 0x30 ]).unwrap();
+
+            handle.write_all(&mode).unwrap();
+            handle.write_all(&[(im_w) as u8]).unwrap();
+            handle.write_all(&[0x00]).unwrap();
+
+            handle.write_all(chunk).unwrap(); // Write each chunk
+            handle.write_all(b"\r\n").unwrap(); // Write each chunk
+
+            //handle.flush()?; // Optional: flush after each chunk if needed
+        }
+
+        //println!("{:#?}", img.dimensions());
+    }
+}
+
+mod twentyfourbit {
+    use super::*;
+
+    pub const pt_per_col: u32 = 24;
+    pub const bytes_per_col: u32 = pt_per_col / 8;
+
+    pub fn xy_to_chri(x: u32, y: u32, w: u32, h: u32) -> (u32, u32) {
+        let block = y / pt_per_col;
+        let byte_in_block = (y % pt_per_col) / 8;
+        let bit_pos = 7 - (y % 8);
+
+        let byte = (block * w + x) * bytes_per_col + byte_in_block;
+
+        eprintln!("{} {} -> {} {}", x, y, byte, bit_pos);
+
+        return (byte, bit_pos);
+    }
+
+    pub fn doit(mode: &[u8]) {
+        let img = ImageReader::open("../256x256.png")
+            .unwrap()
+            .decode()
+            .unwrap();
+
+        let (im_w, im_h) = img.dimensions();
+        let im_h_u: u32 = im_h.div_ceil(pt_per_col) * pt_per_col;
+
+        let mut dat: Vec<u8> = vec![0; (im_w * im_h_u / 8) as usize];
+
+        //io::stdout().write_all(&[0x1c, 0x5a]).unwrap();
+        //io::stdout().write_all(&[ 0x1b, 0x2a, 0x28 ]).unwrap();
+
+
+        for (x, y, pixel) in img.pixels() {
+            // TODO can luma be other than u8?
+            let is_black: bool = pixel.to_luma()[0] < 128;
+            let (byte, in_byte) = xy_to_chri(x, y, im_w, im_h);
+            //println!("{} {} {} {}", x, y, byte, in_byte);
+            dat[byte as usize] ^= (is_black as u8) << in_byte;
+        }
+
+        //io::stdout().write_all(&dat).unwrap();
+        
+
+        let chunk_size = im_w * bytes_per_col;
+        let stdout = io::stdout(); // Get a handle to stdout
+        let mut handle = stdout.lock(); // Lock for buffered writing
+
+        for chunk in dat.chunks(chunk_size as usize) {
+
+            handle.write_all(&[ 0x1b, 0x2b, 0x30 ]).unwrap();
+
+            handle.write_all(&mode).unwrap();
+
+            //handle.write_all(&[(im_w) as u8]).unwrap();
+            //handle.write_all(&[0x00]).unwrap();
+
+            //
+            // Width: 0 + 1 * 256
+            //
+            handle.write_all(&[ 0x00, 0x01, ]).unwrap();
+
+
+            handle.write_all(chunk).unwrap(); // Write each chunk
+            handle.write_all(b"\r\n").unwrap(); // Write each chunk
+
+            handle.flush(); // Optional: flush after each chunk if needed
+        }
+
+        //println!("{:#?}", img.dimensions());
+    }
+}
+
+fn main() {
+    // TYPE-1
+    // page 109 dutch version
+
+    // print!("Normale dichtheid\r\n");
+    // eightbit::doit(&[ 0x1b, 0x4b ]);  // normale dichtheid
+    // print!("\r\n");
+
+    // print!("Dubbele dichtheid\r\n");
+    // eightbit::doit(&[ 0x1b, 0x4c ]);  // dubbele dichtheid
+    // print!("\r\n");
+
+    // print!("Dubbele dichtheid; snelheid\r\n");
+    // eightbit::doit(&[ 0x1b, 0x59 ]);  // dubbele dichtheid; snelheid
+    // print!("\r\n");
+
+    // print!("Vierdubbele dichtheid\r\n");
+    // eightbit::doit(&[ 0x1b, 0x5a ]);  // vierdubbele dichtheid
+    // print!("\r\n");
+
+    //print!("hex-dubbele dichtheid\r\n");
+    //twentyfourbit::doit(&[ 0x1c, 0x5a ]);  // hex-dichtheid
+    //print!("\r\n");
+    
+
+    // TYPE-2
+    // page 111 dutch version
+
+    //print!("8bit normale dichtheid\r\n");
+    //eightbit::doit(&[ 0x1b, 0x2a, 00 ]);
+    //print!("\r\n");
+
+    //print!("8bit dubbele dichtheid\r\n");
+    //eightbit::doit(&[ 0x1b, 0x2a, 01 ]);
+    //print!("\r\n");
+
+    //print!("8bit dubbele dichtheid, dubbele snelheid\r\n");
+    //eightbit::doit(&[ 0x1b, 0x2a, 02 ]);
+    //print!("\r\n");
+
+    //print!("8bit vierdubbele dichtheid\r\n");
+    //eightbit::doit(&[ 0x1b, 0x2a, 03 ]);
+    //print!("\r\n");
+
+    //print!("8bit CRT graphics mode I\r\n");
+    //eightbit::doit(&[ 0x1b, 0x2a, 04 ]);
+    //print!("\r\n");
+
+    //print!("8bit CRT graphics mode II\r\n");
+    //eightbit::doit(&[ 0x1b, 0x2a, 06 ]);
+    //print!("\r\n");
+
+    //print!("24bit normale dichtheid\r\n");
+    //twentyfourbit::doit(&[ 0x1b, 0x2a, 32 ]);
+    //print!("\r\n");
+
+    //print!("24bit dubbele dichtheid\r\n");
+    //twentyfourbit::doit(&[ 0x1b, 0x2a, 33 ]);
+    //print!("\r\n");
+
+    //print!("24bit CRT graphics\r\n");
+    //twentyfourbit::doit(&[ 0x1b, 0x2a, 38 ]);
+    //print!("\r\n");
+
+    print!("24bit driedubbele dichtheid\r\n");
+    twentyfourbit::doit(&[ 0x1b, 0x2a, 39 ]);
+    print!("\r\n");
+
+    //print!("24bit hex dichtheid\r\n");
+    //twentyfourbit::doit(&[ 0x1b, 0x2a, 40 ]);
+    //print!("\r\n");
+
+}
