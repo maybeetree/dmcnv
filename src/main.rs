@@ -5,11 +5,39 @@ use image::GenericImageView;
 use std::ops::Div;
 use std::io;
 use std::io::Write;
+use std::path::Path;
 
 mod pdf {
+    use super::*;
     use pdfium_render::prelude::*;
 
     // https://docs.rs/pdfium-render/latest/pdfium_render/
+    
+    pub fn doit(path: &impl AsRef<Path>) {
+        let pdfium = Pdfium::default();
+
+        let document = pdfium.load_pdf_from_file(path, None).unwrap();
+
+        let render_config = PdfRenderConfig::new()
+            .set_target_width(8 * 256) // measured on paper for hex-dicht
+            .set_maximum_height(7 * 256) // same here
+            // TODO check other options like rotate_if_landscape?
+            ;
+
+        for (index, page) in document.pages().iter().enumerate() {
+            page.render_with_config(&render_config)
+                .unwrap()
+                .as_image()
+                .into_rgb8()
+                .save_with_format(
+                    format!("out/{}.png", index),
+                    image::ImageFormat::Png
+                )
+                .unwrap()
+                ;
+        }
+
+    }
 }
 
 mod eightbit {
@@ -152,6 +180,9 @@ mod twentyfourbit {
 }
 
 fn main() {
+    pdf::doit(&Path::new("../test.pdf"));
+
+
     // TYPE-1
     // page 109 dutch version
 
@@ -215,9 +246,9 @@ fn main() {
     //twentyfourbit::doit(&[ 0x1b, 0x2a, 38 ]);
     //print!("\r\n");
 
-    print!("24bit driedubbele dichtheid\r\n");
-    twentyfourbit::doit(&[ 0x1b, 0x2a, 39 ]);
-    print!("\r\n");
+    //print!("24bit driedubbele dichtheid\r\n");
+    //twentyfourbit::doit(&[ 0x1b, 0x2a, 39 ]);
+    //print!("\r\n");
 
     //print!("24bit hex dichtheid\r\n");
     //twentyfourbit::doit(&[ 0x1b, 0x2a, 40 ]);
