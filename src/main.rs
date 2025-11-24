@@ -1,10 +1,12 @@
 use image::ImageReader;
 use image::Pixel;
+use image::DynamicImage;
 use image::GenericImageView;
 
 use std::ops::Div;
 use std::io;
 use std::io::Write;
+use std::io::Seek;
 use std::path::Path;
 
 mod pdf {
@@ -19,8 +21,10 @@ mod pdf {
         let document = pdfium.load_pdf_from_file(path, None).unwrap();
 
         let render_config = PdfRenderConfig::new()
-            .set_target_width(8 * 256) // measured on paper for hex-dicht
-            .set_maximum_height(7 * 256) // same here
+            //.set_target_width(8 * 256) // measured on paper for hex-dicht
+            //.set_maximum_height(7 * 256) // same here
+            .set_target_width(10 * 256)
+            .set_maximum_height(8 * 256)
             // TODO check other options like rotate_if_landscape?
             ;
 
@@ -35,6 +39,7 @@ mod pdf {
                 )
                 .unwrap()
                 ;
+            break;
         }
 
     }
@@ -53,7 +58,7 @@ mod eightbit {
 
         let byte = (block * w + x) * bytes_per_col + byte_in_block;
 
-        eprintln!("{} {} -> {} {}", x, y, byte, bit_pos);
+        //eprintln!("{} {} -> {} {}", x, y, byte, bit_pos);
 
         return (byte, bit_pos);
     }
@@ -122,14 +127,14 @@ mod twentyfourbit {
 
         let byte = (block * w + x) * bytes_per_col + byte_in_block;
 
-        eprintln!("{} {} -> {} {}", x, y, byte, bit_pos);
+        //eprintln!("{} {} -> {} {}", x, y, byte, bit_pos);
 
         return (byte, bit_pos);
     }
 
-    pub fn mkmatrix(img: ImageReader) -> Vec<u8> {
+    pub fn mkmatrix(img: DynamicImage) -> Vec<u8> {
         let (width_px, height_px) = img.dimensions();
-        let height_px_ceil: u32 = im_h.div_ceil(pt_per_col) * pt_per_col;
+        let height_px_ceil: u32 = height_px.div_ceil(pt_per_col) * pt_per_col;
 
         let mut dat: Vec<u8> = vec![
             0;
@@ -144,26 +149,33 @@ mod twentyfourbit {
         }
 
         return dat;
-    };
+    }
 
-    enum Mode {
+    pub enum Mode {
         Normal,
         Double,
         CRT,
         Triple,
         Hex,
-    };
+    }
 
-    pub fn doit(mode: Mode = Mode::Triple) {
-        let img = ImageReader::open("../256x256.png")
+    pub fn doit(path: &str, mode: Mode) {
+        let img = ImageReader::open(path)
             .unwrap()
             .decode()
             .unwrap();
 
-        let (width_px, _height_px) = img.dimensions();
+        let (width_px, height_px) = img.dimensions();
 
-        let width1: u8 = width_px / width_multiplier;
-        let width2: u8 = width_px % width_multiplier;
+        let width_units: u8 = (width_px % width_multiplier)
+            .try_into().expect("Image size is too large or invalid");
+        let width_blocks: u8 = (width_px / width_multiplier)
+            .try_into().expect("Image size is too large or invalid");
+
+        eprintln!("image width: {}", width_px);
+        eprintln!("image height: {}", height_px);
+        eprintln!("width units: {}", width_units);
+        eprintln!("width blocks: {}", width_blocks);
 
         let chunk_size = width_px * bytes_per_col;
 
@@ -183,7 +195,7 @@ mod twentyfourbit {
                 Mode::Hex    => &[ 0x1b, 0x2a, 40 ],
             }).unwrap();
 
-            handle.write_all(&[ width1, width2, ]).unwrap();
+            handle.write_all(&[ width_units, width_blocks, ]).unwrap();
 
             handle.write_all(chunk).unwrap(); // Write each chunk
             handle.write_all(b"\r\n").unwrap(); // Write each chunk
@@ -194,7 +206,11 @@ mod twentyfourbit {
 }
 
 fn main() {
-    pdf::doit(&Path::new("../test.pdf"));
+    //pdf::doit(&Path::new("../japanese.pdf"));
+    pdf::doit(&Path::new("../sns.pdf"));
+    //twentyfourbit::doit("out/0.png", twentyfourbit::Mode::Triple);
+    twentyfourbit::doit("out/0.png", twentyfourbit::Mode::Triple);
+    //twentyfourbit::doit("../256x256.png", twentyfourbit::Mode::Triple);
 
 
     // TYPE-1
