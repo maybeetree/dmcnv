@@ -3,17 +3,30 @@ use image::Pixel;
 use image::DynamicImage;
 use image::GenericImageView;
 
+use clap::{Parser, Subcommand};
+
 use std::ops::Div;
 use std::io;
 use std::io::Write;
 use std::io::Seek;
 use std::path::Path;
+use std::fs::File;
 
 mod pdf {
     use super::*;
     use pdfium_render::prelude::*;
 
     // https://docs.rs/pdfium-render/latest/pdfium_render/
+
+    pub fn evenodd(page: i32, count: i32) -> i32 {
+        let halfcount = count / 2 + count % 2;
+
+        if page < halfcount {
+            page * 2
+        } else {
+            (page - halfcount) * 2 + 1
+        }
+    }
     
     pub fn doit(path: &impl AsRef<Path>) {
         let pdfium = Pdfium::default();
@@ -34,12 +47,18 @@ mod pdf {
                 .as_image()
                 .into_rgb8()
                 .save_with_format(
-                    format!("out/{}.png", index),
+                    format!(
+                        "out/{}.png",
+                        index,
+                        //evenodd(
+                        //    index.try_into().expect("Weird number of pages"),
+                        //    document.pages().len().into())
+                        ),
                     image::ImageFormat::Png
                 )
                 .unwrap()
                 ;
-            break;
+            //break;
         }
 
     }
@@ -159,8 +178,8 @@ mod twentyfourbit {
         Hex,
     }
 
-    pub fn doit(path: &str, mode: Mode) {
-        let img = ImageReader::open(path)
+    pub fn doit(input: &str, output: &str, mode: Mode) {
+        let img = ImageReader::open(input)
             .unwrap()
             .decode()
             .unwrap();
@@ -181,8 +200,11 @@ mod twentyfourbit {
 
         let dat = mkmatrix(img);
 
-        let stdout = io::stdout(); // Get a handle to stdout
-        let mut handle = stdout.lock(); // Lock for buffered writing
+        //let stdout = io::stdout(); // Get a handle to stdout
+        //let mut handle = stdout.lock(); // Lock for buffered writing
+    
+        let file = File::create(output).expect("Could not open file.");
+        let mut handle = io::BufWriter::new(file);
 
         for chunk in dat.chunks(chunk_size as usize) {
 
@@ -205,11 +227,57 @@ mod twentyfourbit {
     }
 }
 
+#[derive(Parser, Debug)]
+#[command(name = "example")]
+#[command(about = "Sample Clap Program", long_about = None)]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand, Debug)]
+enum Commands {
+    /// Render something (no arguments)
+    Render,
+
+    /// Convert from one file to another
+    Convert {
+        /// Input file
+        #[arg(name = "in")]
+        input: String,
+
+        /// Output file
+        #[arg(name = "out")]
+        output: String,
+    },
+}
+
 fn main() {
+
+    //env_logger::init();
+
+    let cli = Cli::parse();
+
+    match cli.command {
+        Commands::Render => {
+            pdf::doit(&Path::new("../sns.pdf"));
+        }
+        Commands::Convert { input, output } => {
+
+            twentyfourbit::doit(
+                &input,
+                &output,
+                twentyfourbit::Mode::Triple
+                );
+        }
+
+    }
+    
+
     //pdf::doit(&Path::new("../japanese.pdf"));
-    pdf::doit(&Path::new("../sns.pdf"));
+    //pdf::doit(&Path::new("../sns.pdf"));
     //twentyfourbit::doit("out/0.png", twentyfourbit::Mode::Triple);
-    twentyfourbit::doit("out/0.png", twentyfourbit::Mode::Triple);
+    //twentyfourbit::doit("out/000.png", twentyfourbit::Mode::Triple);
     //twentyfourbit::doit("../256x256.png", twentyfourbit::Mode::Triple);
 
 
@@ -264,5 +332,30 @@ fn main() {
     //eightbit::doit(&[ 0x1b, 0x2a, 06 ]);
     //print!("\r\n");
 
-
 }
+
+#[cfg(test)]
+
+mod tests {
+    use super::*;
+    use super::pdf::evenodd;
+
+    #[test]
+    fn test_evenodd() {
+        assert_eq!(evenodd(0, 6), 0);
+        assert_eq!(evenodd(1, 6), 2);
+        assert_eq!(evenodd(2, 6), 4);
+        assert_eq!(evenodd(3, 6), 1);
+        assert_eq!(evenodd(4, 6), 3);
+        assert_eq!(evenodd(5, 6), 5);
+
+        assert_eq!(evenodd(0, 7), 0);
+        assert_eq!(evenodd(1, 7), 2);
+        assert_eq!(evenodd(2, 7), 4);
+        assert_eq!(evenodd(3, 7), 6);
+        assert_eq!(evenodd(4, 7), 1);
+        assert_eq!(evenodd(5, 7), 3);
+        assert_eq!(evenodd(6, 7), 5);
+    }
+}
+
