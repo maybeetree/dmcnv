@@ -48,7 +48,7 @@ mod pdf {
                 .into_rgb8()
                 .save_with_format(
                     format!(
-                        "out/{}.png",
+                        "{}.png",
                         index,
                         //evenodd(
                         //    index.try_into().expect("Weird number of pages"),
@@ -238,7 +238,10 @@ struct Cli {
 #[derive(Subcommand, Debug)]
 enum Commands {
     /// Render something (no arguments)
-    Render,
+    Render {
+        #[arg(name = "in")]
+        input: String,
+    },
 
     /// Convert from one file to another
     Convert {
@@ -259,8 +262,8 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Render => {
-            pdf::doit(&Path::new("../sns.pdf"));
+        Commands::Render { input } => {
+            pdf::doit(&input);
         }
         Commands::Convert { input, output } => {
 
