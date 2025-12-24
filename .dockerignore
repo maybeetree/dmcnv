@@ -112,4 +112,10 @@ printout
 
 tmp
 
+### DOCKERIGNORE ###
+
+!libpdfium.so
+!target/release/dmcnv
+
+
 
