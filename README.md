@@ -10,6 +10,7 @@ ancient printer drivers that are twice my age.
 
 VERY MESSY UNFINISHED CODE so read it before you run it
 to prevent explosions.
+I wrote this half-distracted and also didn't know much rust back then.
 If you actually want to use this for anything please open issue on gh
 and I will clean this up.
 
